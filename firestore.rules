@@ -1,0 +1,119 @@
+/**
+ * @file firestore.rules
+ * @description Security rules for the EduLink application.
+ *
+ * ## Core Philosophy
+ * This ruleset enforces a strict user-ownership model. All user-specific data, such as student and tutor profiles, is isolated and accessible only to the authenticated user who owns it. The primary goal is to ensure user privacy and data integrity.
+ *
+ * ## Data Structure
+ * Data is organized hierarchically under a top-level `users` collection. Each user's data is stored in subcollections under a document matching their unique Firebase Authentication UID (`/users/{userId}/...`). This path-based ownership is the cornerstone of the security model.
+ *
+ * ## Key Security Decisions
+ * - **Strict Ownership:** Users can only read or write their own data. They cannot see or modify the data of any other user.
+ * - **No User Enumeration:** Listing the top-level `/users` collection is explicitly disallowed to prevent malicious actors from discovering all user IDs.
+ * - **Path/Data Consistency:** The rules enforce that the `userId` stored inside a profile document must match the `userId` in the document's path. This prevents data from being created in the wrong user's data tree.
+ * - **Prototyping Flexibility:** These rules intentionally do not validate the specific shape or data types of profile fields (e.g., `firstName`, `interests`). This allows for rapid frontend development and iteration while maintaining strict authorization controls.
+ *
+ * ## Denormalization for Authorization
+ * This ruleset relies on path-based ownership (`/users/{userId}`). The `userId` in the path is the sole piece of information needed for most authorization checks, making the rules extremely fast and efficient by avoiding costly `get()` calls to other documents.
+ *
+ * ## Structural Segregation
+ * User data is segregated into distinct subcollections based on its purpose (e.g., `student_profile`, `tutor_profile`). This provides a clean separation of concerns and simplifies the security logic for each data type.
+ */
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ------------------------------------------------------------------------
+    // Helper Functions
+    // ------------------------------------------------------------------------
+
+    /**
+     * Checks if the user is authenticated.
+     */
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    /**
+     * Checks if the authenticated user's UID matches the provided userId from the path.
+     */
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    /**
+     * Checks for ownership on an existing document. Used for update and delete.
+     */
+    function isExistingOwner(userId) {
+      return isOwner(userId) && resource != null;
+    }
+
+    /**
+     * Validates that the 'userId' field in a new document matches the owner's UID.
+     * Enforces relational integrity on create.
+     */
+    function hasCorrectUserIdOnCreate(userId) {
+      return request.resource.data.userId == userId;
+    }
+
+    /**
+     * Ensures the 'userId' field cannot be changed after the document is created.
+     * Enforces immutability of the ownership link on update.
+     */
+    function userIdIsImmutable() {
+      return request.resource.data.userId == resource.data.userId;
+    }
+
+    // ------------------------------------------------------------------------
+    // Collection Rules
+    // ------------------------------------------------------------------------
+
+    /**
+     * @description Disallows any direct interaction with the user container document.
+     *   This path is only for grouping subcollections and should not be written to.
+     *   Also prevents listing all users.
+     * @path /users/{userId}
+     * @allow (none)
+     * @deny A user (`auth.uid: 'user_abc'`) trying to `(get)` their own root document at `/users/user_abc`.
+     * @principle Prevents user enumeration and modification of container documents.
+     */
+    match /users/{userId} {
+      allow get: if false;
+      allow list: if false;
+      allow create: if false;
+      allow update: if false;
+      allow delete: if false;
+    }
+
+    /**
+     * @description Secures a user's student profile documents, accessible only by the owner.
+     * @path /users/{userId}/student_profile/{docId}
+     * @allow An authenticated user (`auth.uid: 'user_abc'`) can `(create)` a profile at `/users/user_abc/student_profile/profile1` if the document data includes `{ "userId": "user_abc", ... }`.
+     * @deny An authenticated user (`auth.uid: 'user_xyz'`) trying to `(get)` a profile at `/users/user_abc/student_profile/profile1`.
+     * @principle Restricts access to a user's own data tree and validates relational integrity.
+     */
+    match /users/{userId}/student_profile/{docId} {
+      allow get: if isOwner(userId);
+      allow list: if isOwner(userId);
+      allow create: if isOwner(userId) && hasCorrectUserIdOnCreate(userId);
+      allow update: if isExistingOwner(userId) && userIdIsImmutable();
+      allow delete: if isExistingOwner(userId);
+    }
+
+    /**
+     * @description Secures a user's tutor profile documents, accessible only by the owner.
+     * @path /users/{userId}/tutor_profile/{docId}
+     * @allow An authenticated user (`auth.uid: 'user_abc'`) can `(update)` their profile at `/users/user_abc/tutor_profile/profile_main`.
+     * @deny An authenticated user (`auth.uid: 'user_abc'`) trying to `(create)` a profile with a mismatched userId field: `(create)` at `/users/user_abc/tutor_profile/profile_main` with data `{ "userId": "user_xyz" }`.
+     * @principle Restricts access to a user's own data tree and validates relational integrity.
+     */
+    match /users/{userId}/tutor_profile/{docId} {
+      allow get: if isOwner(userId);
+      allow list: if isOwner(userId);
+      allow create: if isOwner(userId) && hasCorrectUserIdOnCreate(userId);
+      allow update: if isExistingOwner(userId) && userIdIsImmutable();
+      allow delete: if isExistingOwner(userId);
+    }
+  }
+}
