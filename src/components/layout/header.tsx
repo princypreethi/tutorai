@@ -31,6 +31,12 @@ export function Header() {
           >
             Recommendations
           </Link>
+          <Link
+            href="/chat"
+            className="transition-colors hover:text-foreground/80 text-foreground/60"
+          >
+            Chatbot
+          </Link>
         </nav>
         <div className="flex flex-1 items-center justify-end space-x-2">
           {isUserLoading ? (
