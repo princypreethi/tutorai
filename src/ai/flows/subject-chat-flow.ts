@@ -16,13 +16,13 @@ const MessageSchema = z.object({
   content: z.string(),
 });
 
-export const SubjectChatInputSchema = z.object({
+const SubjectChatInputSchema = z.object({
   messages: z.array(MessageSchema),
   subject: z.string().optional().nullable(),
 });
 export type SubjectChatInput = z.infer<typeof SubjectChatInputSchema>;
 
-export const SubjectChatOutputSchema = z.object({
+const SubjectChatOutputSchema = z.object({
   response: z.string(),
   newSubject: z.string().optional().nullable(),
 });
