@@ -1,140 +1,42 @@
 {
   "entities": {
-    "StudentProfile": {
-      "$schema": "http://json-schema.org/draft-07/schema#",
-      "title": "StudentProfile",
+    "UserProfile": {
+      "title": "User Profile",
       "type": "object",
-      "description": "Represents a student's profile within the EduLink application.",
+      "description": "Represents a user's profile in the application.",
       "properties": {
-        "id": {
-          "type": "string",
-          "description": "Unique identifier for the student profile."
-        },
         "userId": {
           "type": "string",
-          "description": "Reference to the user's authentication ID from Firebase. (Relationship: User 1:1 StudentProfile)"
-        },
-        "firstName": {
-          "type": "string",
-          "description": "The student's first name."
-        },
-        "lastName": {
-          "type": "string",
-          "description": "The student's last name."
+          "description": "The Firebase Authentication UID of the user."
         },
         "email": {
           "type": "string",
-          "description": "The student's email address.",
-          "format": "email"
+          "format": "email",
+          "description": "The user's email address."
         },
-        "interests": {
-          "type": "array",
-          "description": "List of student interests.",
-          "items": {
-            "type": "string"
-          }
+        "displayName": {
+          "type": "string",
+          "description": "The user's display name."
         }
       },
-      "required": [
-        "id",
-        "userId",
-        "firstName",
-        "lastName",
-        "email"
-      ]
-    },
-    "TutorProfile": {
-      "$schema": "http://json-schema.org/draft-07/schema#",
-      "title": "TutorProfile",
-      "type": "object",
-      "description": "Represents a tutor's profile within the EduLink application.",
-      "properties": {
-        "id": {
-          "type": "string",
-          "description": "Unique identifier for the tutor profile."
-        },
-        "userId": {
-          "type": "string",
-          "description": "Reference to the user's authentication ID from Firebase. (Relationship: User 1:1 TutorProfile)"
-        },
-        "firstName": {
-          "type": "string",
-          "description": "The tutor's first name."
-        },
-        "lastName": {
-          "type": "string",
-          "description": "The tutor's last name."
-        },
-        "email": {
-          "type": "string",
-          "description": "The tutor's email address.",
-          "format": "email"
-        },
-        "qualifications": {
-          "type": "array",
-          "description": "List of tutor qualifications.",
-          "items": {
-            "type": "string"
-          }
-        },
-        "experience": {
-          "type": "string",
-          "description": "Description of the tutor's experience."
-        },
-        "hourlyRate": {
-          "type": "number",
-          "description": "The tutor's hourly rate."
-        },
-        "subjects": {
-          "type": "array",
-          "description": "List of subjects the tutor can teach.",
-          "items": {
-            "type": "string"
-          }
-        }
-      },
-      "required": [
-        "id",
-        "userId",
-        "firstName",
-        "lastName",
-        "email",
-        "hourlyRate"
-      ]
+      "required": ["userId", "email"]
     }
   },
   "auth": {
     "providers": [
-      "password",
-      "anonymous"
+      "password"
     ]
   },
   "firestore": {
     "structure": [
       {
-        "path": "/users/{userId}/student_profile",
+        "path": "/users/{userId}",
         "definition": {
-          "entityName": "StudentProfile",
+          "entityName": "UserProfile",
           "schema": {
-            "$ref": "#/backend/entities/StudentProfile"
+            "$ref": "#/backend/entities/UserProfile"
           },
-          "description": "Stores student profile information. The 'userId' parameter ensures path-based ownership, where only the authenticated user can access their own profile. This avoids the need for complex 'get()' calls in security rules, enabling Authorization Independence.",
-          "params": [
-            {
-              "name": "userId",
-              "description": "The Firebase Authentication UID of the user."
-            }
-          ]
-        }
-      },
-      {
-        "path": "/users/{userId}/tutor_profile",
-        "definition": {
-          "entityName": "TutorProfile",
-          "schema": {
-            "$ref": "#/backend/entities/TutorProfile"
-          },
-          "description": "Stores tutor profile information. The 'userId' parameter ensures path-based ownership, where only the authenticated user can access their own profile, ensuring Authorization Independence.",
+          "description": "Stores user profile information. The document ID is the user's UID.",
           "params": [
             {
               "name": "userId",
@@ -144,6 +46,6 @@
         }
       }
     ],
-    "reasoning": "This Firestore structure prioritizes security, scalability, and debuggability, especially concerning authorization. It leverages path-based ownership and denormalization to avoid complex `get()` calls in security rules, ensuring Authorization Independence.\n\n*   **Student Profiles:** Student profiles are stored under `/users/{userId}/student_profile`. This path-based ownership ensures that only the authenticated user can access their own profile.\n*   **Tutor Profiles:** Tutor profiles are stored under `/users/{userId}/tutor_profile`. This structure, similar to student profiles, uses path-based ownership for secure access.\n\nThis structure supports QAPs by clearly defining ownership, enabling secure `list` operations based on the authenticated user's ID. Segregation of user data by role (student vs. tutor) further simplifies security rules."
+    "reasoning": "This structure stores user profiles in a top-level `users` collection, where each document ID is the user's UID. This enforces user ownership at the document level, simplifying security rules."
   }
 }
