@@ -40,10 +40,11 @@ const subjectChatFlow = ai.defineFlow(
     outputSchema: SubjectChatOutputSchema,
   },
   async (input) => {
-    const lastUserMessage = input.messages.length > 0 ? input.messages[input.messages.length - 1] : undefined;
+    // Find the last message from the user.
+    const lastUserMessage = input.messages?.filter(m => m.role === 'user').pop();
 
     // This case should ideally not be reached if client-side logic is sound.
-    if (!lastUserMessage || lastUserMessage.role !== 'user') {
+    if (!lastUserMessage) {
       return {
         response: 'An error occurred. Please restart the conversation.',
         newSubject: input.subject,
